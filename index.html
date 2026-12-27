@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script>
+// quem abre pelo ícone instalado, por convite de sala ou voltando do pagamento vai direto para o jogo
+(function () { var l = location, m = window.matchMedia; if (navigator.standalone === true || m('(display-mode: standalone)').matches || (m('(display-mode: fullscreen)').matches && m('(pointer: coarse)').matches) || /^#sala-/i.test(l.hash) || /[?&](pedido|modo)=/.test(l.search)) l.replace('jogar/' + l.search + l.hash); })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snake.ON: jogo da cobrinha com amigos, no celular e no PC</title>
+<meta name="description" content="Jogue Snake.ON direto no navegador: cobrinha com movimento para todo lado, doze modos e partidas online com os amigos. Grátis, sem anúncio e sem cadastro. Também dá para baixar no Windows e instalar no celular.">
+<link rel="canonical" href="https://www.snakeon.com.br/">
+<meta name="author" content="oveelhagod">
+<meta name="theme-color" content="#9fd055">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snake.ON">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Snake.ON">
+<meta property="og:description" content="Cobrinha com movimento para todo lado, doze modos e partidas online com os amigos. Grátis, abre no navegador.">
+<meta property="og:url" content="https://www.snakeon.com.br/">
+<meta property="og:image" content="https://www.snakeon.com.br/site/convite.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Letreiro do Snake.ON sobre uma partida do jogo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snake.ON">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preload" href="site/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Fredoka;src:url(site/fredoka.woff2) format("woff2");font-weight:300 700;font-stretch:75% 125%;font-display:swap}
+:root{color-scheme:light;--tinta:#10301f;--ouro:#ffc93c;--q:64px;--col:calc(var(--q)*18);
+  --degrau:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 2' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 2V1H2V0H4V1H5V2H7V1H9V0H10V1H11V2H12V1H14V0H15V1H16V2z'/%3E%3C/svg%3E")}
+@media (max-width:1279px){:root{--q:56px;--col:calc(var(--q)*16)}}
+@media (max-width:1023px){:root{--q:48px;--col:calc(var(--q)*14)}}
+@media (max-width:767px){:root{--q:calc(100vw/13);--col:calc(var(--q)*12)}}
+@media (max-width:559px){:root{--q:calc(100vw/9);--col:calc(var(--q)*8)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:88px}
+body{margin:0;background:#9fd055;color:var(--tinta);font:400 18px/1.5 Fredoka,ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+.passo{scroll-margin-top:calc(var(--q)*-1.5)}
+/* halo da cor do chão: a letra continua legível quando a cobra passa por baixo */
+.trecho{--halo:#a6d75d}.praia{--halo:#f3dca2}.mar{--halo:#154a69}.noite{--halo:#1c2939}
+.miolo :is(h2,h3,p,.nomes,.legenda,.adeus ul){text-shadow:0 0 3px var(--halo),0 0 6px var(--halo),0 0 6px var(--halo),0 0 10px var(--halo)}
+.miolo :is(.aparelhos p,.nomes a[aria-pressed=true]){text-shadow:none}
+ul,ol{list-style:none}
+img,video,canvas{display:block}
+a{color:inherit}
+svg.i{width:1.3em;height:1.3em;flex:none;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--ouro);outline-offset:3px;border-radius:10px;box-shadow:0 0 0 7px rgba(16,48,31,.85)}
+.pular{position:fixed;left:12px;top:-80px;z-index:20;padding:12px 18px;border-radius:12px;background:var(--tinta);color:#fff}
+.pular:focus{top:12px}
+
+/* o mapa: chãos de verdade do jogo, casa por casa */
+#mapa{position:relative;isolation:isolate;overflow:hidden;overflow:clip}
+#casa{position:absolute;width:var(--q);height:0;visibility:hidden}
+.trecho{position:relative}
+.chao{position:absolute;inset:0;z-index:-3;background-size:calc(var(--q)*8) calc(var(--q)*8);background-position:50% 0}
+.miolo{width:var(--col);max-width:calc(100% - 32px);margin:0 auto;padding:calc(var(--q)*3) 0 calc(var(--q)*4)}
+.jardim .chao{background-image:url(site/chao-jardim.webp);background-color:#a4d45a}
+.praia .chao{background-image:url(site/chao-praia.webp);background-color:#f3dca2}
+.mar .chao{background-image:linear-gradient(rgba(6,42,70,.42),rgba(4,20,38,.86)),url(site/chao-mar.webp);background-size:100% 100%,calc(var(--q)*8) calc(var(--q)*8);background-position:0 0,50% 0;background-color:#1c5c80}
+.noite .chao{background-image:url(site/chao-noite.webp);background-color:#1c2939}
+/* divisa em degraus: o chão de baixo sobe até duas casas */
+.passo .chao{top:calc(var(--q)*-2);-webkit-mask:var(--degrau) calc(50% + var(--vai,0px)) 0/calc(var(--q)*16) calc(var(--q)*2) repeat-x,linear-gradient(#000 0 0) 0 100%/100% calc(100% - var(--q)*2 + 1px) no-repeat;mask:var(--degrau) calc(50% + var(--vai,0px)) 0/calc(var(--q)*16) calc(var(--q)*2) repeat-x,linear-gradient(#000 0 0) 0 100%/100% calc(100% - var(--q)*2 + 1px) no-repeat}
+.passo::before{content:"";position:absolute;z-index:-3;left:0;right:0;top:calc(var(--q)*-2 - 7px);height:calc(var(--q)*2 + 7px);background:var(--beira);-webkit-mask:var(--degrau) calc(50% + var(--vai,0px)) 0/calc(var(--q)*16) calc(var(--q)*2) repeat-x,linear-gradient(#000 0 0) 0 100%/100% 8px no-repeat;mask:var(--degrau) calc(50% + var(--vai,0px)) 0/calc(var(--q)*16) calc(var(--q)*2) repeat-x,linear-gradient(#000 0 0) 0 100%/100% 8px no-repeat}
+.praia{--beira:#5d9a2b}
+.mar{--beira:#c49b52;--vai:calc(var(--q)*5);color:#f2fbff}
+.noite{--beira:#0a3047;--vai:calc(var(--q)*-3);color:#eef5ff}
+.fim{--beira:#0b131d;--vai:calc(var(--q)*7)}
+#frutas{position:absolute;inset:0;z-index:-2;pointer-events:none}
+#frutas i{position:absolute;width:calc(var(--q)*.74);height:calc(var(--q)*.74);margin:calc(var(--q)*-.37);background:url(site/frutas.webp) calc(var(--v)*25%) 0/500% 100%;transition:transform .22s cubic-bezier(.3,1.6,.5,1),opacity .22s}
+#frutas b{position:absolute;width:var(--q);height:var(--q);margin:calc(var(--q)*-.5);background:url(site/enfeites.svg) calc(var(--e)*20%) 0/600% 100%}
+#frutas i.foi{transform:scale(1.5);opacity:0}
+#cobra{position:absolute;left:0;top:0;z-index:-1;pointer-events:none}
+
+/* botões do jogo */
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 24px;border:0;border-radius:16px;font:600 18px/1.1 Fredoka,ui-rounded,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:linear-gradient(#ffd966,#ffb81a);color:#3d2700;box-shadow:0 5px 0 #b37a00;transition:transform .08s,box-shadow .08s,filter .15s}
+.bt.escuro{background:#174a31;color:#f4fbea;box-shadow:0 5px 0 #0a2114}
+.bt.grande{min-height:60px;padding:0 30px;font-size:21px;border-radius:18px}
+@media (hover:hover){.bt:hover{filter:brightness(1.07)}}
+.bt:active{transform:translateY(4px);box-shadow:0 1px 0 #b37a00}
+.bt.escuro:active{box-shadow:0 1px 0 #0a2114}
+
+/* barra de cima */
+.topo{position:fixed;z-index:10;left:0;right:0;top:0;pointer-events:none;padding-top:env(safe-area-inset-top)}
+.barra{display:flex;align-items:center;gap:10px;width:var(--col);max-width:calc(100% - 24px);margin:12px auto 0}
+.barra>*{pointer-events:auto}
+.casa{display:block;border-radius:14px}
+.casa img{width:50px;height:50px;border-radius:14px;box-shadow:0 4px 0 rgba(10,33,20,.5)}
+.tam{padding:0 14px;height:38px;line-height:38px;border-radius:12px;background:#174a31;color:#f4fbea;font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}
+.tam.pula{animation:pula .3s}
+@keyframes pula{40%{transform:scale(1.16)}}
+.barra nav{display:flex;margin-left:auto;padding:0 8px;border-radius:16px;background:#174a31;color:#f4fbea}
+.barra nav a{padding:0 14px;line-height:50px;text-decoration:none;font-weight:500;font-size:17px}
+@media (hover:hover){.barra nav a:hover{color:var(--ouro)}}
+@media (max-width:767px){.barra nav{display:none}.barra .bt{margin-left:auto}}
+
+/* capa */
+.capa{padding-top:calc(var(--q)*2);text-align:center}
+.capa h1{position:relative;z-index:-2;width:calc(var(--q)*15);max-width:100%;margin:0 auto}
+.capa h1 img{width:100%;height:auto}
+.lema{margin-top:18px;font-weight:600;font-size:clamp(28px,1rem + 2.4vw,46px);line-height:1.1;font-stretch:106%;letter-spacing:-.01em}
+.sobre{max-width:36em;margin:12px auto 0;font-size:clamp(18px,.9rem + .4vw,21px);line-height:1.45}
+.botoes{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 16px;margin-top:26px}
+.janela{position:relative;margin-top:calc(var(--q)*.9);padding:11px;border-radius:30px;background:#0b1a24;box-shadow:0 10px 0 rgba(13,58,28,.38)}
+.tela{position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:#1a2635}
+.tela img,.tela video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tela video{opacity:0}
+.tela video.on{opacity:1}
+.tela .bt{position:absolute;left:50%;bottom:26px;translate:-50% 0}
+.tela iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0a2c1f}
+.janela.jogando .tela{aspect-ratio:auto;height:min(calc(var(--col)*.5625),calc(100svh - 176px));min-height:380px}
+.janela.jogando .bt{display:none}
+.legenda{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 24px;margin-top:20px;font-size:17px;text-align:left}
+.legenda button,.legenda a{padding:11px 0;border:0;background:none;color:inherit;font:600 17px/1.2 Fredoka,ui-rounded,system-ui,sans-serif;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;cursor:pointer}
+.legenda .jogo{display:none;gap:22px}
+body.jogando .legenda .jogo{display:flex}
+body.jogando .legenda .filme,body.jogando #cobra{display:none}
+.cel{display:none}
+@media (hover:none),(max-width:899px){.cel{display:inline}.pc{display:none}}
+@media (max-width:767px){.capa{padding-top:calc(var(--q)*1.9)}.capa h1{width:100%}.botoes{margin-top:22px}.botoes .bt{flex:1 1 100%}.tela{aspect-ratio:7/10}.janela{padding:8px;border-radius:26px}.tela .bt{bottom:20px}.legenda{font-size:16px}}
+
+/* títulos */
+h2{font-weight:700;font-size:clamp(34px,1rem + 3.3vw,60px);line-height:1.04;font-stretch:106%;letter-spacing:-.015em;text-wrap:balance}
+.sub{max-width:35em;margin-top:14px;font-size:clamp(18px,.95rem + .35vw,21px);line-height:1.45}
+
+/* modos */
+.modos{display:grid;grid-template-columns:7fr 10fr;gap:calc(var(--q)*1);align-items:start;margin-top:calc(var(--q)*.6)}
+.nomes{display:flex;flex-direction:column;align-items:flex-start;gap:1px;margin-left:-16px}
+.nomes a{display:block;padding:5px 16px 6px;border-radius:14px;text-decoration:none;font-weight:600;font-size:clamp(24px,.8rem + 1.5vw,34px);line-height:1.12;font-stretch:88%;cursor:pointer}
+@media (hover:hover){.nomes a:hover{background:rgba(90,60,10,.12)}}
+.nomes a[aria-pressed=true]{background:#174a31;color:#fff3cf}
+.ficha{position:relative}
+.quadro{padding:9px;border-radius:26px;background:#5d9a2b;box-shadow:0 9px 0 rgba(120,82,20,.35)}
+.quadro img{width:100%;height:auto;aspect-ratio:480/267;border-radius:18px;background:#a4d45a}
+#f-txt{min-height:3em;margin:26px 0 20px;font-size:clamp(18px,.95rem + .4vw,22px);line-height:1.45;max-width:30em}
+@media (max-width:767px){.modos{grid-template-columns:1fr;gap:24px;margin-top:20px}.nomes{flex-flow:row wrap;gap:2px 0;margin:0 -10px}.nomes a{padding:9px 11px;font-size:20px;font-stretch:90%;line-height:1.2}#f-txt{min-height:4.4em;margin:22px 0 16px}.ficha .bt{width:100%}}
+
+/* amigos */
+.amigos{display:grid;grid-template-columns:7fr 10fr;gap:calc(var(--q)*1);align-items:center;margin-top:calc(var(--q)*2)}
+.amigos .bt{margin-top:26px}
+.foto{position:relative;padding-right:8%}
+.foto img{height:auto;border:8px solid #12261b;border-radius:22px;box-shadow:0 9px 0 rgba(120,82,20,.35)}
+.foto .largo{width:100%}
+.foto .alto{position:absolute;right:0;bottom:-13%;width:29%;border-width:7px;border-radius:24px}
+@media (max-width:767px){.amigos{grid-template-columns:1fr;gap:30px}.amigos .bt{width:100%}.foto{padding:0 12% 0 0;margin-bottom:12%}.foto .alto{width:33%;bottom:-22%}.foto img{border-width:5px;border-radius:16px}.foto .alto{border-width:5px;border-radius:17px}}
+
+/* skins */
+.peles{display:grid;grid-template-columns:repeat(7,1fr);gap:10px 8px;margin-top:calc(var(--q)*.7)}
+.pele{display:block;min-width:0;padding:10px 4px 9px;border:0;border-radius:20px;background:none;color:inherit;font:500 16px/1.2 Fredoka,ui-rounded,system-ui,sans-serif;text-align:center;cursor:pointer}
+.pele canvas{width:100%;aspect-ratio:16/9;margin-bottom:6px}
+.pele span{display:inline-block;padding:4px 11px;border-radius:9px;text-shadow:0 1px 6px rgba(4,24,42,.8)}
+@media (hover:hover){.pele:hover{background:rgba(255,255,255,.09)}}
+.pele[aria-pressed=true] span{background:var(--ouro);color:#3d2700;text-shadow:none;font-weight:600}
+#b-todas{display:none}
+@media (max-width:1023px){.peles{grid-template-columns:repeat(5,1fr)}}
+@media (max-width:767px){.peles{grid-template-columns:repeat(3,1fr);gap:6px 2px;margin:22px -8px 0}.pele{padding:8px 2px;font-size:15px}.peles:not(.todas) .pele:nth-child(n+16){display:none}#b-todas{display:flex;width:100%;margin-top:20px}}
+
+/* baixar */
+.aparelhos{display:grid;gap:16px;margin-top:calc(var(--q)*.6)}
+.aparelhos details{border-radius:26px;background:linear-gradient(#17503a,#0e3626);color:#f4fbea;box-shadow:0 8px 0 #050c14}
+.aparelhos summary{display:flex;align-items:center;gap:14px;padding:18px 26px;border-radius:26px;font-weight:600;font-size:22px;line-height:1.2;cursor:pointer;list-style:none}
+.aparelhos summary::-webkit-details-marker{display:none}
+.aparelhos summary .i{width:30px;height:30px;stroke-width:2;color:var(--ouro)}
+.aparelhos summary::after{content:"";width:12px;height:12px;margin:-6px 6px 0 auto;border:solid currentColor;border-width:0 3px 3px 0;rotate:45deg;transition:rotate .15s;opacity:.7}
+.aparelhos details[open] summary::after{rotate:225deg;margin-top:6px}
+.corpo{display:grid;grid-template-columns:5fr 7fr;gap:20px calc(var(--q)*.75);padding:8px 30px 32px}
+.corpo.so{grid-template-columns:1fr}
+.acao .bt{width:100%;margin-bottom:18px}
+.acao p+p{margin-top:10px}
+.corpo ol{counter-reset:n;display:grid;gap:16px}
+.corpo li{counter-increment:n;position:relative;padding-left:46px;min-height:32px}
+.corpo li::before{content:counter(n);position:absolute;left:0;top:-3px;font-weight:700;font-size:32px;line-height:1;color:var(--ouro)}
+.corpo b{font-weight:600}
+.junto{white-space:nowrap}
+.corpo .i{display:inline-block;vertical-align:-.28em;margin:0 2px;stroke-width:2}
+@media (max-width:767px){.aparelhos summary{padding:16px 20px;font-size:20px}.corpo{grid-template-columns:1fr;padding:4px 20px 26px}.corpo li{padding-left:38px}}
+
+/* dúvidas e fim */
+.pergs{display:grid;grid-template-columns:1fr 1fr;gap:34px calc(var(--q)*1.25);margin-top:calc(var(--q)*.6)}
+.perg h3{font-weight:600;font-size:23px;line-height:1.2}
+.perg p{margin-top:7px}
+@media (max-width:767px){.pergs{grid-template-columns:1fr;gap:24px}.perg h3{font-size:21px}}
+.adeus{display:flex;flex-direction:column;align-items:center;gap:26px;margin-top:calc(var(--q)*2);text-align:center}
+.adeus img{width:min(100%,calc(var(--q)*8));height:auto}
+.adeus ul{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 22px;font-size:17px}
+.adeus ul a{display:block;padding:8px 0;text-underline-offset:4px}
+.adeus .autor{font-size:17px}.adeus .autor b{font-weight:600}.adeus .autor a{display:inline-block;padding:6px 0;color:inherit;text-underline-offset:4px}
+.fim .miolo{padding-bottom:calc(var(--q)*2)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="pular" href="#modos">Pular para o conteúdo</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-jogar" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" fill="currentColor"/></symbol>
+<symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M12 16.5V20M8 20.5h8"/></symbol>
+<symbol id="i-cel" viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M11 18h2"/></symbol>
+<symbol id="i-leva" viewBox="0 0 24 24"><path d="M12 14.5V3M8.2 6.5 12 2.8l3.8 3.7M8.5 10H6.5A1.5 1.5 0 0 0 5 11.500v8A1.5 1.5 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-8a1.500 1.500 0 0 0-1.500-1.500h-2"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M5.500 5h13v10.500h-13zM3 19h18"/></symbol>
+</svg>
+
+<header class="topo"><div class="barra">
+  <a class="casa" href="#topo"><img src="icon-192.png" width="50" height="50" alt="Snake.ON, voltar ao começo"></a>
+  <span class="tam" id="tam" aria-hidden="true">Tam. 8</span>
+  <nav aria-label="Partes da página"><a href="#modos">Modos</a><a href="#skins">Skins</a><a href="#baixar">Baixar</a><a href="#duvidas">Dúvidas</a></nav>
+  <a class="bt" href="jogar/">Jogar</a>
+</div></header>
+
+<div id="mapa">
+<i id="casa"></i><div id="frutas" aria-hidden="true"></div><canvas id="cobra" width="1" height="1" aria-hidden="true"></canvas>
+<main>
+
+<section class="trecho jardim" id="topo"><div class="chao"></div><div class="miolo capa">
+  <h1><picture><source media="(max-width:767px)" srcset="site/marca-alta.svg" width="1050" height="550"><img src="site/marca.svg" width="1647" height="303" alt="Snake.ON"></picture></h1>
+  <p class="lema">Coma, cresça e não bata.</p>
+  <p class="sobre">O jogo da cobrinha com movimento para todo lado, doze modos e partidas online com os amigos. Abre direto no navegador, sem cadastro e sem anúncio.</p>
+  <div class="botoes"><a class="bt grande" href="jogar/"><svg class="i"><use href="#i-jogar"/></svg>Jogar agora</a><a class="bt grande escuro" id="b-baixar" href="#baixar"><svg class="i"><use href="#i-baixar"/></svg><span>Baixar para Windows</span></a></div>
+  <div class="janela" id="janela"><div class="tela" id="tela">
+    <picture><source media="(max-width:767px)" srcset="site/jogo-celular.webp"><img src="site/jogo.webp" alt="Partida no modo Livre 360°: a cobra amarela e laranja do jogador persegue frutas no meio de rivais de várias cores." fetchpriority="high"></picture>
+    <a class="bt grande" id="b-aqui" href="jogar/"><svg class="i"><use href="#i-jogar"/></svg><span class="pc">Jogar aqui mesmo</span><span class="cel">Jogar</span></a>
+  </div></div>
+  <div class="legenda"><span class="filme">Partida de verdade, no modo Livre 360°.</span><button type="button" class="filme" id="b-pausa" hidden>Pausar o vídeo</button>
+    <span class="jogo">Mouse para virar, clique para o turbo.</span><span class="jogo"><a href="jogar/">Abrir na tela inteira</a><button type="button" id="b-fecha">Fechar o jogo</button></span></div>
+</div></section>
+
+<section class="trecho praia passo" id="modos"><div class="chao"></div><div class="miolo">
+  <h2>Doze jeitos de jogar</h2>
+  <div class="modos">
+    <ul class="nomes" id="nomes">
+      <li><a href="jogar/?modo=livre" data-m="livre" data-d="Um mapa enorme, catorze cobras robôs e um chefão que aparece de vez em quando. Faça as outras baterem em você e coma o que sobrar.">Livre 360°</a></li>
+      <li><a href="jogar/?modo=online" data-m="online" data-d="Crie uma sala, mande o link e jogue no mesmo mapa que os seus amigos. Cabem até oito pessoas.">Online com amigos</a></li>
+      <li><a href="jogar/?modo=fugitivo" data-m="fugitivo" data-d="Todas as cobras estão atrás de você. Aguente até o relógio zerar, escape pelos portais e guarde os três poderes para a hora do aperto.">Fugitivo</a></li>
+      <li><a href="jogar/?modo=royale" data-m="royale" data-d="Dezesseis cobras e uma zona que não para de encolher. Bateu, está fora: a última viva vence.">Zona que fecha</a></li>
+      <li><a href="jogar/?modo=tesouro" data-m="tesouro" data-d="De tempos em tempos surge um baú no mapa. Chegue antes das outras: a caçada dura dois minutos.">Caça ao tesouro</a></li>
+      <li><a href="jogar/?modo=labirinto" data-m="labirinto" data-d="Muros de pedra, portais e um mapa diferente a cada partida.">Labirinto</a></li>
+      <li><a href="jogar/?modo=tempo" data-m="tempo" data-d="Sessenta segundos para comer o máximo que der. Cada relógio que você pega dá mais cinco.">Contra o tempo</a></li>
+      <li><a href="jogar/?modo=arena" data-m="arena" data-d="Um campo fechado que cabe na tela e três cobras disputando o mesmo espaço.">Arena</a></li>
+      <li><a href="jogar/?modo=infinito" data-m="infinito" data-d="Saia por um lado da tela e volte pelo outro, com poderes e três cobras robôs no caminho.">Sem bordas</a></li>
+      <li><a href="jogar/?modo=duelo" data-m="duelo" data-d="Dois jogadores no mesmo aparelho: um joystick para cada no celular, WASD contra setas no PC. Leva quem ganhar duas de três.">Duelo</a></li>
+      <li><a href="jogar/?modo=zen" data-m="zen" data-d="Sem rivais, sem parede e sem fim de jogo. Só você e as frutas.">Zen</a></li>
+      <li><a href="jogar/?modo=classico" data-m="classico" data-d="A cobrinha de antigamente: quatro direções, e bateu na parede, acabou.">Clássico</a></li>
+    </ul>
+    <div class="ficha" id="ficha">
+      <div class="quadro"><img id="f-img" src="site/modo-livre.webp" width="1440" height="801" alt="" loading="lazy"></div>
+      <p id="f-txt" aria-live="polite">Um mapa enorme, catorze cobras robôs e um chefão que aparece de vez em quando. Faça as outras baterem em você e coma o que sobrar.</p>
+      <a class="bt" id="f-bt" href="jogar/?modo=livre"><svg class="i"><use href="#i-jogar"/></svg><span>Jogar Livre 360°</span></a>
+    </div>
+  </div>
+  <div class="amigos" id="amigos">
+    <div><h2>Com os amigos, cada um no seu aparelho</h2><p class="sub">Você cria a sala e manda o link. Quem abrir entra no mesmo mapa, no celular ou no PC, sem instalar nada.</p><a class="bt" href="jogar/?modo=online">Criar uma sala</a></div>
+    <div class="foto"><img class="largo" src="site/online-pc.webp" width="1200" height="674" loading="lazy" alt="A mesma partida em dois aparelhos: na tela do computador, a Bia vê a cobra azul do Léo ao lado da sua."><img class="alto" src="site/online-celular.webp" width="480" height="960" loading="lazy" alt="No celular, o Léo vê a cobra laranja da Bia no mesmo lugar do mapa."></div>
+  </div>
+</div></section>
+
+<section class="trecho mar passo" id="skins"><div class="chao"></div><div class="miolo">
+  <h2>Vista a sua cobra</h2>
+  <p class="sub">Toque em uma skin e a cobra desta página troca de pele. No jogo, três já são suas, outras custam moedas ou são prêmio de desafio, e as mais raras chegam à loja em breve.</p>
+  <div class="peles" id="peles"></div>
+  <button type="button" class="bt escuro" id="b-todas">Ver todas as skins</button>
+</div></section>
+
+<section class="trecho noite passo" id="baixar"><div class="chao"></div><div class="miolo">
+  <h2>Instale no PC ou no celular</h2>
+  <p class="sub">É o mesmo jogo do navegador, com ícone próprio e em tela cheia. Ele se atualiza sozinho e abre até sem internet.</p>
+  <div class="aparelhos" id="aparelhos">
+    <details data-so="win" open><summary><svg class="i"><use href="#i-pc"/></svg>Windows</summary><div class="corpo">
+      <div class="acao"><a class="bt grande" id="b-win" href="baixar/Snake.ON-Instalador.exe" download><svg class="i"><use href="#i-baixar"/></svg>Baixar para Windows</a><p>Instalador de 1,3 MB para Windows 10 e 11. Não pede senha de administrador.</p><p>Prefere não instalar? <a href="jogar/">Jogue no navegador</a>, é igual.</p></div>
+      <ol id="passos-win"><li>Abra o arquivo <b>Snake.ON-Instalador.exe</b>. Se o navegador perguntar, escolha manter o arquivo.</li><li>O Windows pode mostrar um aviso azul, porque o programa é novo e ainda não tem assinatura digital. Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li><li>Clique em <b>Instalar</b>. O atalho aparece na área de trabalho e no menu Iniciar.</li></ol>
+    </div></details>
+    <details data-so="ios"><summary><svg class="i"><use href="#i-cel"/></svg>iPhone e iPad</summary><div class="corpo so">
+      <ol><li>Com esta página aberta no Safari, toque em <b>Compartilhar</b> <span class="junto">(<svg class="i" aria-hidden="true"><use href="#i-leva"/></svg>).</span> No iOS 26 ele pode estar dentro do botão de três pontos.</li><li>Escolha <b>Adicionar à Tela de Início</b> e confirme em <b>Adicionar</b>.</li><li>Abra pelo ícone novo: o jogo ocupa a tela toda.</li></ol>
+    </div></details>
+    <details data-so="android"><summary><svg class="i"><use href="#i-cel"/></svg>Android</summary><div class="corpo so">
+      <button type="button" class="bt grande b-instala" hidden><svg class="i"><use href="#i-baixar"/></svg>Instalar agora</button>
+      <ol><li>Com esta página aberta no Chrome, toque no menu de três pontos.</li><li>Escolha <b>Adicionar à tela inicial</b> e depois <b>Instalar</b>.</li><li>Abra pelo ícone novo: o jogo ocupa a tela toda.</li></ol>
+    </div></details>
+    <details data-so="outros"><summary><svg class="i"><use href="#i-note"/></svg>Mac, Linux e Chromebook</summary><div class="corpo so">
+      <button type="button" class="bt grande b-instala" hidden><svg class="i"><use href="#i-baixar"/></svg>Instalar agora</button>
+      <p>Nesses computadores o jogo roda no navegador, sem baixar nada. No Chrome e no Edge também dá para instalar: use o ícone que aparece no fim da barra de endereço. No Safari do Mac, use <b>Compartilhar</b> e <b>Adicionar ao Dock</b>.</p>
+    </div></details>
+  </div>
+</div></section>
+
+<section class="trecho jardim fim passo" id="duvidas"><div class="chao"></div><div class="miolo">
+  <h2>Dúvidas</h2>
+  <div class="pergs">
+    <div class="perg"><h3>É grátis?</h3><p>É. Dá para jogar todos os modos sem pagar, sem anúncio e sem cadastro. Algumas skins vão ser vendidas mais para a frente, e elas só mudam a aparência da cobra.</p></div>
+    <div class="perg"><h3>Preciso baixar para jogar?</h3><p>Não. O jogo abre no navegador do celular e do computador. Instalar serve para ter o ícone, jogar em tela cheia e abrir sem internet.</p></div>
+    <div class="perg"><h3>Como são os controles?</h3><p>No celular, um joystick no canto e um botão de turbo. No computador, a cobra segue o mouse e o clique dá o turbo. Setas e WASD também funcionam.</p></div>
+    <div class="perg"><h3>Meu progresso passa para outro aparelho?</h3><p>Passa. No jogo, abra Ajustes, toque em Copiar código e use Trazer código no outro aparelho. Moedas, skins e recordes vão juntos.</p></div>
+    <div class="perg"><h3>Funciona sem internet?</h3><p>Funciona, depois de abrir o jogo uma vez. Só as partidas online precisam de conexão.</p></div>
+    <div class="perg"><h3>Como tiro do computador?</h3><p>No Windows, abra Configurações, entre em Aplicativos, procure Snake.ON e escolha Desinstalar.</p></div>
+  </div>
+  <div class="adeus"><img src="site/marca.svg" width="1647" height="303" alt="" loading="lazy"><a class="bt grande" href="jogar/"><svg class="i"><use href="#i-jogar"/></svg>Jogar agora</a>
+    <ul><li><a href="#modos">Modos</a></li><li><a href="#skins">Skins</a></li><li><a href="#baixar">Baixar</a></li><li><a href="#topo">Voltar ao começo</a></li></ul>
+    <p class="autor">Desenvolvido por <b>oveelhagod</b><br><a href="https://wa.me/5511982808208" target="_blank" rel="noopener">WhatsApp (11) 98280-8208</a><br><a href="privacidade/">Política de privacidade</a></p></div>
+</div></section>
+
+</main>
+</div>
+<script src="site/pagina.js?v=6a96b0c5" defer></script>
+</body>
+</html>
